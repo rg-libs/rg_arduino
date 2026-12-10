@@ -1,0 +1,7 @@
+{
+	"name" : "rg_arduino",
+	"description" : "Control the gadget from an Arduino sketch over the Serial module",
+	"root" : "retro",
+	"license" : "MIT",
+	"documentationUrl" : "https://docs.retrogadgets.game/libs/04-rg_arduino.html"
+}
