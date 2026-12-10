@@ -1,46 +1,25 @@
 local arduino = require("rg_arduino")
 
 local lcd = gdt.Lcd0
-local presses = 0
-local doubled = 0
-local uptime = 0
+local received = 0
 
--- the LCD has 2 lines of 16 characters: the second line starts at character 17
-local function show()
-	local line1 = "x2: " .. tostring(doubled)
-	local line2 = "up: " .. tostring(uptime) .. " s"
+-- the LCD has 2 lines of 16 characters
+lcd.Text = string.format("%-16s%-16s", "Press a key", "on the remote")
+
+-- sent by the sketch when the IR receiver gets a key
+arduino.On("ir", function(command)
+	received += 1
+	local line1 = string.format("Key 0x%02X", command)
+	local line2 = "Received: " .. received
 	lcd.Text = string.format("%-16s%-16s", line1, line2)
-end
-
--- Begin connects the Serial module to event channel 1;
--- connect the button to channel 2 (or do it in the Multitool)
-gdt.CPU0.EventChannels[2] = gdt.LedButton0
+	-- answer: the board blinks its LED 3 times
+	arduino.Send("blink", 3)
+end)
 
 arduino.Begin(gdt.Serial0)
 
--- messages sent by the sketch with gadget.send(name, ...)
-arduino.On("count", function(n)
-	doubled = n
-	show()
-end)
-
-arduino.On("uptime", function(seconds)
-	uptime = seconds
-	show()
-end)
-
-show()
-
 function eventChannel1(sender, event)
 	arduino.Event(event)
-end
-
--- the button: tell the sketch how many times it was pressed
-function eventChannel2(sender, event)
-	if event.ButtonDown then
-		presses = presses + 1
-		arduino.Send("pressed", presses)
-	end
 end
 
 function update()

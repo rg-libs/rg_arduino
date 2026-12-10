@@ -3,8 +3,8 @@
 
   Blinks the Led0 of the gadget every 500 ms.
 
-  Wiring: only the USB cable to the PC (the gadget talks to the board through
-  the Serial module of the game, at 115200 baud).
+  Wiring (extras/images/circuit-board.svg): only the USB cable to the PC.
+  The gadget talks to the board through its Serial module, at 115200 baud.
 
   Gadget modules needed: CPU, Serial (Serial0), Led (Led0).
   Copy gadget.lua into the gadget's CPU code.

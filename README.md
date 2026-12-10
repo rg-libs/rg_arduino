@@ -107,14 +107,62 @@ arduino.OnDisconnect(function() print("board gone") end)
 
 ## Examples
 
-Each folder of `examples/` has the sketch and `gadget.lua`, the CPU code of the gadget for it. In the Arduino IDE they are under **File** → **Examples** → **RetroGadgets**.
+Each folder of `examples/` has the sketch and `gadget.lua`, the CPU code of the gadget for it. In the Arduino IDE they are under **File** → **Examples** → **RetroGadgets**. The pictures show an Arduino Nano; any board works, with the same pins. In the animations the board is simulated by the gadget code, which receives the lines the sketch would send.
 
-|Example|Shows|
-|-|-|
-|`01_Blink`|The smallest program: the board blinks `Led0` of the gadget.|
-|`02_KnobAndButton`|A potentiometer moves `Gauge0`, `LedButton0` lights the LED of the board (watch), `Knob0` is read once per second.|
-|`03_Messages`|Messages both ways: the gadget button counts presses, the board answers and sends its uptime to `Lcd0`.|
-|`04_ExposedFunctions`|A button on the board calls `game:AddScore(10)` in the gadget code and reads `game.score`.|
+### 01_Blink
+
+The smallest program: the board blinks `Led0` of the gadget with `gadget.set("Led0.State", ...)`.
+
+* Gadget: CPU, Serial, Led.
+* Board: only the USB cable.
+
+<img src="extras/images/gadget-blink.gif" width="370" alt="the led of the gadget blinking"> <img src="extras/images/circuit-board.svg" width="320" alt="arduino nano with only its usb cable">
+
+Code: [`01_Blink.ino`](examples/01_Blink/01_Blink.ino) (the sketch) and [`gadget.lua`](examples/01_Blink/gadget.lua) (the CPU code of the gadget).
+
+### 02_Potentiometer
+
+A potentiometer on the board moves the needle of the gadget: the sketch reads it and sets `Gauge0.Value` with `gadget.set()` when the value changes.
+
+* Gadget: CPU, Serial, AnalogGauge.
+* Board: a potentiometer, middle pin to `A0`, the sides to 5V and GND.
+
+<img src="extras/images/gadget-potentiometer.gif" width="370" alt="the gauge following the potentiometer"> <img src="extras/images/circuit-potentiometer.svg" width="320" alt="arduino nano with a potentiometer on A0">
+
+Code: [`02_Potentiometer.ino`](examples/02_Potentiometer/02_Potentiometer.ino) (the sketch) and [`gadget.lua`](examples/02_Potentiometer/gadget.lua) (the CPU code of the gadget).
+
+### 03_Messages
+
+Messages both ways, with an IR remote control: when the IR receiver of the board gets a key, the sketch sends the message `ir` with the key code; the gadget shows it on `Lcd0` and answers with the message `blink`, and the board blinks its LED three times.
+
+* Gadget: CPU, Serial, LcdDisplay.
+* Board: an IR receiver (TSOP38238 or similar), OUT to pin 2, VCC to 5V, GND to GND, and any IR remote. The sketch needs the IRremote library (Library Manager).
+
+<img src="extras/images/gadget-messages.gif" width="370" alt="the lcd showing the key received from the remote"> <img src="extras/images/circuit-ir-receiver.svg" width="320" alt="arduino nano with an ir receiver on pin 2">
+
+Code: [`03_Messages.ino`](examples/03_Messages/03_Messages.ino) (the sketch) and [`gadget.lua`](examples/03_Messages/gadget.lua) (the CPU code of the gadget).
+
+### 04_ExposedFunctions
+
+A button on the board calls `game:AddScore(10)`, a function of the gadget code made reachable with `arduino.Expose`, and gets the new score back; once per second it also reads `game.score`.
+
+* Gadget: CPU, Serial, LcdDisplay.
+* Board: a push button between 5V and pin 2, and a 10k resistor between pin 2 and GND.
+
+<img src="extras/images/gadget-exposed-functions.gif" width="370" alt="the score growing at each press"> <img src="extras/images/circuit-button.svg" width="320" alt="arduino nano with a push button on pin 2 and a pull-down resistor">
+
+Code: [`04_ExposedFunctions.ino`](examples/04_ExposedFunctions/04_ExposedFunctions.ino) (the sketch) and [`gadget.lua`](examples/04_ExposedFunctions/gadget.lua) (the CPU code of the gadget).
+
+### 05_SoilMoisture
+
+A plant monitor: the board sends the soil moisture once per second; the gadget shows it on `Gauge0` and `Lcd0`, compares it with a threshold set by `Knob0`, turns `Led0` red when the soil is dry and tells the board, which lights its own LED. Calibrate `DRY_RAW` / `WET_RAW` with the `raw = ...` lines the sketch prints in the gadget console.
+
+* Gadget: CPU, Serial, AnalogGauge, LcdDisplay, Led, Knob.
+* Board: a soil moisture sensor, SIG to `A0`, VCC to 5V, GND to GND.
+
+<img src="extras/images/gadget-soil-moisture.gif" width="370" alt="moisture on gauge and lcd, red led when dry"> <img src="extras/images/circuit-soil-moisture.svg" width="320" alt="arduino nano with a soil moisture sensor on A0">
+
+Code: [`05_SoilMoisture.ino`](examples/05_SoilMoisture/05_SoilMoisture.ino) (the sketch) and [`gadget.lua`](examples/05_SoilMoisture/gadget.lua) (the CPU code of the gadget).
 
 ## Boards and limits
 

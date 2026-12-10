@@ -7,7 +7,9 @@
   game.score and prints it with Serial.println (a plain line: it appears in
   the gadget console).
 
-  Wiring: a push button between pin 2 and GND (the internal pull-up is used).
+  Wiring (extras/images/circuit-button.svg): a push button between 5V and
+  pin 2, and a 10k resistor between pin 2 and GND (pull-down): the pin reads
+  HIGH while the button is pressed.
   Change BUTTON_PIN if pin 2 is not free on your board.
 
   Gadget modules needed: CPU, Serial (Serial0), LcdDisplay (Lcd0).
@@ -20,12 +22,12 @@ const int BUTTON_PIN = 2;
 
 RGArduino gadget;
 
-bool lastButton = HIGH;
+bool lastButton = LOW;
 unsigned long lastChange = 0;
 unsigned long lastRead = 0;
 
 void setup() {
-	pinMode(BUTTON_PIN, INPUT_PULLUP);
+	pinMode(BUTTON_PIN, INPUT);
 	Serial.begin(115200);
 	gadget.begin(Serial);
 }
@@ -35,12 +37,12 @@ void loop() {
 
 	if (!gadget.connected()) return;
 
-	// Button press (high to low) with a 30 ms debounce.
+	// Button press (low to high) with a 30 ms debounce.
 	bool button = digitalRead(BUTTON_PIN);
 	if (button != lastButton && millis() - lastChange >= 30) {
 		lastChange = millis();
 		lastButton = button;
-		if (button == LOW) {
+		if (button == HIGH) {
 			// Calls game.AddScore(10) in the gadget and waits for its result.
 			double score = gadget.callNumber("game:AddScore", 10);
 			if (gadget.lastError()[0] == 0) {
