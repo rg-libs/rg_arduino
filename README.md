@@ -48,7 +48,7 @@ void loop() {
 }
 ```
 
-**3. Connect.** Close the Serial Monitor of the IDE (only one program can use the port), then turn the gadget on. `arduino.Scan()` tries the ports one after the other and keeps the one where the sketch answers: the console shows `rg_arduino: board found on port 3`, and the LED blinks. Without `Scan`, click the number on the Serial module until it shows the COM port of the board (the one the IDE shows in **Tools** → **Port**).
+**3. Connect.** Close the Serial Monitor of the IDE (only one program can use the port), then turn the gadget on. `arduino.Scan()` tries the ports one after the other and keeps the one where the sketch answers, and the LED blinks. Without `Scan`, click the number on the Serial module until it shows the COM port of the board (the one the IDE shows in **Tools** → **Port**).
 
 ## What the sketch can do
 
@@ -105,9 +105,9 @@ arduino.OnDisconnect(function() print("board gone") end)
 |`echo`|`true`|Print the lines of the sketch that aren't commands.|
 |`scanTimeout`|`3`|Seconds `arduino.Scan()` waits for the sketch on each port.|
 
-`arduino.IsConnected()` tells whether the board answered; `arduino.debugMode = true` prints every line sent and received.
+`arduino.IsConnected()` tells whether the board answered; `arduino.debugMode = true` prints every line sent and received, and the steps of `arduino.Scan()`.
 
-`arduino.Scan()` makes one round over the ports: first the one set on the Serial module, then the others of `GetAvailablePorts()`. On each port it greets the sketch and waits `scanTimeout` seconds for the answer (an Uno restarts when the port opens); a port that doesn't open is skipped after one second. It stops at the first port that answers. With no answer the Serial module goes back to its port and the console shows `rg_arduino: no board found`. The greeting `@HELLO 1` also reaches the other devices on the tried ports. `arduino.IsScanning()` is `true` while the round runs. To keep looking until a board is plugged in:
+`arduino.Scan()` makes one round over the ports: first the one set on the Serial module, then the others of `GetAvailablePorts()`. On each port it greets the sketch and waits `scanTimeout` seconds for the answer (an Uno restarts when the port opens); a port that doesn't open is skipped after one second. It stops at the first port that answers. With no answer the Serial module goes back to its port. With `arduino.debugMode = true` the console shows each port tried and the result (`rg_arduino: board found on port 3`, `rg_arduino: no board found`). The greeting `@HELLO 1` also reaches the other devices on the tried ports. `arduino.IsScanning()` is `true` while the round runs. To keep looking until a board is plugged in:
 
 ```lua
 function update()
@@ -180,7 +180,7 @@ Code: [`05_SoilMoisture.ino`](examples/05_SoilMoisture/05_SoilMoisture.ino) (the
 ## Boards and limits
 
 * Any `Stream` works: `gadget.begin(Serial1)` for a second hardware port, `SoftwareSerial`, the native USB serial of Leonardo, Teensy, RP2040, ESP32-S2/S3.
-* Boards such as Uno, Nano and Mega restart when the gadget opens the port (the game turns DTR on, as the Serial Monitor does). The library repeats the greeting, so nothing is lost: just wait a second or two after turning the gadget on, or use `gadget.waitForGadget(ms)` / `gadget.connected()`.
+* Boards such as Uno, Nano and Mega restart when the gadget opens the port (the game turns DTR on, as the Serial Monitor does). The library repeats the greeting, so nothing is lost: just wait a second or two after turning the gadget on, or use `gadget.waitForGadget(ms)` / `gadget.connected()`. The gadget ignores the commands that arrive before the greeting: they were sent to an earlier connection (the board doesn't see the gadget close the port) and would run all together.
 * The sketch reads lines up to 96 bytes on AVR boards and 256 elsewhere: keep the strings sent to small boards short. Settings (define them before the include): `RGARDUINO_LINE_SIZE`, `RGARDUINO_MAX_WATCHES` (8), `RGARDUINO_MAX_HANDLERS` (8), `RGARDUINO_MAX_ARGS` (8), `RGARDUINO_DEFAULT_TIMEOUT` (500 ms).
 * No heap: the library keeps its buffers inside the `RGArduino` object (about 330 bytes on an Uno).
 * `watch` and `on` store the pointer of the path / name: pass string literals.
@@ -192,7 +192,7 @@ Code: [`05_SoilMoisture.ino`](examples/05_SoilMoisture/05_SoilMoisture.ino) (the
 |Symptom|Check|
 |-|-|
 |The Serial module LEDs are red|The port number is wrong, or another program (Serial Monitor, plotter) has the port.|
-|`rg_arduino: no board found`|The board is plugged in, the sketch is uploaded, the Serial Monitor is closed, the baud rates match. A board that starts slowly needs a higher `scanTimeout`.|
+|`arduino.Scan()` finds no board|The board is plugged in, the sketch is uploaded, the Serial Monitor is closed, the baud rates match. A board that starts slowly needs a higher `scanTimeout`.|
 |Nothing happens, no errors|Same baud in `Serial.begin` and `Begin` (`baudRate`); `update()` called in `loop()` and `arduino.Update()` in `update()`; `eventChannel1` forwards the events.|
 |`lastError()` says `timeout`|The gadget is off or not connected yet, or the gadget code is busy; raise `setTimeout`.|
 |`no module X`|The module name: look at the name in the Multitool (`Gauge0`, not `AnalogGauge0`).|

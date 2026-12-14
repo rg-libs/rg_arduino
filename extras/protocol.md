@@ -53,6 +53,7 @@ The gadget can limit which modules the sketch reaches (`expose` option of `ardui
 * While `arduino.Scan()` looks for the board, the gadget opens the available ports one after the other and sends `@HELLO 1` on each, until one answers. Nothing else changes for the sketch.
 * After a handshake (sending `@READY` or receiving it) both sides are connected. The gadget forgets all watches; the sketch sends its watches again. This covers a board that restarts when the port opens (Uno, Nano, Mega) and a gadget turned off and on.
 * A different version number: the receiver answers `@ERR 0 "protocol version N not supported"` and stays disconnected.
+* Before the handshake the gadget ignores every command except `@HELLO` and `@READY`, with no `@ERR`. The sketch can't see the port close, so after the gadget is turned off it keeps sending; those lines wait in the USB adapter and arrive all together when the gadget opens the port again, before the board restarts. A sketch sends commands only once `connected()` is true.
 
 ### Sketch → gadget
 

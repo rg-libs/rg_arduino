@@ -67,6 +67,13 @@ local function log(direction: string, line: string)
 	end
 end
 
+-- A library message printed only in debug mode
+local function debugLog(message: string)
+	if lib.debugMode then
+		print("rg_arduino: " .. message)
+	end
+end
+
 -- Seconds since power-on of the CPU running this code
 local function now(): number
 	local ok, time = pcall(function()
@@ -312,7 +319,7 @@ local function finishScan(found: boolean)
 	local scan = state.scan
 	state.scan = nil
 	if found then
-		print("rg_arduino: board found on port " .. tostring(state.serial.Port))
+		debugLog("board found on port " .. tostring(state.serial.Port))
 		return
 	end
 	pcall(function()
@@ -320,7 +327,7 @@ local function finishScan(found: boolean)
 			state.serial.Port = scan.startPort
 		end
 	end)
-	print("rg_arduino: no board found")
+	debugLog("no board found")
 end
 
 -- Moves the scan to its next port, false when there are no more
@@ -333,6 +340,7 @@ local function scanNext(): boolean
 	end
 	scan.openDeadline = now() + OPEN_TIMEOUT
 	scan.activeSince = nil
+	debugLog("trying port " .. tostring(port))
 	local ok, err = pcall(function()
 		if state.serial.Port ~= port then
 			state.serial.Port = port
@@ -493,6 +501,16 @@ end
 
 -- Runs one protocol line (starting with @)
 local function execute(line: string)
+	-- Before the handshake only @HELLO / @READY count: the rest was sent to an
+	-- earlier connection (the sketch doesn't see the port close) and waited in
+	-- the USB adapter until the port opened again
+	if not state.connected then
+		local first = string.match(line, "^@(%a+)")
+		if first ~= "HELLO" and first ~= "READY" then
+			debugLog("ignored before handshake: " .. line)
+			return
+		end
+	end
 	local tokens, err = protocol.Tokenize(line)
 	if tokens == nil then
 		queueError(0, tostring(err))
