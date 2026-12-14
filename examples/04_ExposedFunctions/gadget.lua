@@ -16,6 +16,7 @@ end
 
 arduino.Expose("game", game)
 arduino.Begin(gdt.Serial0)
+arduino.Scan()
 show()
 
 function eventChannel1(sender, event)

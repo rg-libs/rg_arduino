@@ -17,6 +17,7 @@ It works with any board that has a serial port: Arduino Uno, Nano, Mega, Leonard
 local arduino = require("rg_arduino")
 
 arduino.Begin(gdt.Serial0)
+arduino.Scan()
 
 function eventChannel1(sender, event)
 	arduino.Event(event)
@@ -27,7 +28,7 @@ function update()
 end
 ```
 
-`Begin` sets the Serial module (115200 baud, lines) and connects it to event channel 1 of the CPU; the two functions pass it the data and run it every tick.
+`Begin` sets the Serial module (115200 baud, lines) and connects it to event channel 1 of the CPU; `Scan` looks for the port of the board; the two functions pass it the data and run it every tick.
 
 **2. The board.** In the Arduino IDE open **Library Manager**, search **RetroGadgets** and install it (or **Sketch** → **Include Library** → **Add .ZIP Library** with a zip of this repository). Upload a sketch:
 
@@ -47,7 +48,7 @@ void loop() {
 }
 ```
 
-**3. Connect.** Close the Serial Monitor of the IDE (only one program can use the port). In the game, click the number on the Serial module until it shows the COM port of the board (the one the IDE shows in **Tools** → **Port**), then turn the gadget on. The two sides greet each other and the LED blinks.
+**3. Connect.** Close the Serial Monitor of the IDE (only one program can use the port), then turn the gadget on. `arduino.Scan()` tries the ports one after the other and keeps the one where the sketch answers: the console shows `rg_arduino: board found on port 3`, and the LED blinks. Without `Scan`, click the number on the Serial module until it shows the COM port of the board (the one the IDE shows in **Tools** → **Port**).
 
 ## What the sketch can do
 
@@ -102,8 +103,20 @@ arduino.OnDisconnect(function() print("board gone") end)
 |`channel`|`1`|Event channel of the CPU used for the Serial module. `false`: connect it yourself (Multitool or code).|
 |`expose`|all modules|List of module names the sketch may reach, for example `{ "Led0", "Knob0" }`. Exposed tables are always reachable.|
 |`echo`|`true`|Print the lines of the sketch that aren't commands.|
+|`scanTimeout`|`3`|Seconds `arduino.Scan()` waits for the sketch on each port.|
 
 `arduino.IsConnected()` tells whether the board answered; `arduino.debugMode = true` prints every line sent and received.
+
+`arduino.Scan()` makes one round over the ports: first the one set on the Serial module, then the others of `GetAvailablePorts()`. On each port it greets the sketch and waits `scanTimeout` seconds for the answer (an Uno restarts when the port opens); a port that doesn't open is skipped after one second. It stops at the first port that answers. With no answer the Serial module goes back to its port and the console shows `rg_arduino: no board found`. The greeting `@HELLO 1` also reaches the other devices on the tried ports. `arduino.IsScanning()` is `true` while the round runs. To keep looking until a board is plugged in:
+
+```lua
+function update()
+	if not arduino.IsConnected() and not arduino.IsScanning() then
+		arduino.Scan()
+	end
+	arduino.Update()
+end
+```
 
 ## Examples
 
@@ -179,6 +192,7 @@ Code: [`05_SoilMoisture.ino`](examples/05_SoilMoisture/05_SoilMoisture.ino) (the
 |Symptom|Check|
 |-|-|
 |The Serial module LEDs are red|The port number is wrong, or another program (Serial Monitor, plotter) has the port.|
+|`rg_arduino: no board found`|The board is plugged in, the sketch is uploaded, the Serial Monitor is closed, the baud rates match. A board that starts slowly needs a higher `scanTimeout`.|
 |Nothing happens, no errors|Same baud in `Serial.begin` and `Begin` (`baudRate`); `update()` called in `loop()` and `arduino.Update()` in `update()`; `eventChannel1` forwards the events.|
 |`lastError()` says `timeout`|The gadget is off or not connected yet, or the gadget code is busy; raise `setTimeout`.|
 |`no module X`|The module name: look at the name in the Multitool (`Gauge0`, not `AnalogGauge0`).|

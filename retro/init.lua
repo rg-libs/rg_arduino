@@ -8,6 +8,7 @@
 -- Setup:
 --   local arduino = require("rg_arduino")
 --   arduino.Begin(gdt.Serial0)
+--   arduino.Scan()  -- optional: looks for the port of the board
 --   function eventChannel1(sender, event) arduino.Event(event) end
 --   function update() arduino.Update() end
 --
@@ -30,6 +31,8 @@ lib.debugMode = false
 local VERSION = 1
 -- Seconds between two @HELLO while the sketch doesn't answer
 local HELLO_INTERVAL = 1
+-- Port scan: seconds to wait for a port to open before trying the next one
+local OPEN_TIMEOUT = 1
 
 -- What the library remembers between ticks
 local state = {
@@ -51,6 +54,9 @@ local state = {
 	exposed = {},
 	onConnect = nil,
 	onDisconnect = nil,
+	-- Port scan: seconds to wait for the board on each port, and the running scan
+	scanTimeout = 3,
+	scan = nil,
 }
 
 -- HELPERS
@@ -297,6 +303,72 @@ local function checkVersion(token: string?): boolean
 	return false
 end
 
+-- PORT SCAN
+--
+-- One round over the ports: on each one the handshake runs as usual, the scan
+-- only moves Port when the port doesn't open or the sketch doesn't answer.
+
+local function finishScan(found: boolean)
+	local scan = state.scan
+	state.scan = nil
+	if found then
+		print("rg_arduino: board found on port " .. tostring(state.serial.Port))
+		return
+	end
+	pcall(function()
+		if state.serial.Port ~= scan.startPort then
+			state.serial.Port = scan.startPort
+		end
+	end)
+	print("rg_arduino: no board found")
+end
+
+-- Moves the scan to its next port, false when there are no more
+local function scanNext(): boolean
+	local scan = state.scan
+	scan.index += 1
+	local port = scan.ports[scan.index]
+	if port == nil then
+		return false
+	end
+	scan.openDeadline = now() + OPEN_TIMEOUT
+	scan.activeSince = nil
+	local ok, err = pcall(function()
+		if state.serial.Port ~= port then
+			state.serial.Port = port
+		end
+	end)
+	if not ok then
+		print("rg_arduino: can't set the port (" .. cleanError(err) .. ")")
+		return false
+	end
+	return true
+end
+
+local function updateScan()
+	local scan = state.scan
+	if state.connected then
+		finishScan(true)
+		return
+	end
+	local time = now()
+	local moveOn = false
+	if state.serial.IsActive then
+		if scan.activeSince == nil then
+			scan.activeSince = time
+		elseif time >= scan.activeSince + state.scanTimeout then
+			-- Open, but the sketch doesn't answer
+			moveOn = true
+		end
+	elseif scan.activeSince ~= nil or time >= scan.openDeadline then
+		-- Closed again, or never opened (busy or gone)
+		moveOn = true
+	end
+	if moveOn and not scanNext() then
+		finishScan(false)
+	end
+end
+
 -- COMMANDS
 --
 -- Each takes the words of the line and the request id (0 when it has none).
@@ -469,10 +541,13 @@ end
 --   channel   CPU event channel bound to the serial (default 1, false = you bind it)
 --   expose    list of module names the sketch can reach (default: all modules)
 --   echo      print the sketch lines that aren't commands (default true)
+--   scanTimeout  seconds arduino.Scan waits for the sketch on each port (default 3)
 function lib.Begin(serial: any, options: { [string]: any }?)
 	local opts = options or {}
 	state.serial = serial
 	state.echo = opts.echo ~= false
+	state.scanTimeout = opts.scanTimeout or 3
+	state.scan = nil
 	state.connected = false
 	state.handshaking = false
 	state.queue = {}
@@ -540,6 +615,9 @@ function lib.Update()
 	if state.serial == nil then
 		return
 	end
+	if state.scan then
+		updateScan()
+	end
 	if state.connected then
 		pollWatches()
 	elseif state.handshaking then
@@ -587,6 +665,38 @@ end
 
 function lib.IsConnected(): boolean
 	return state.connected
+end
+
+-- Looks for the board: tries the current port, then every available port, and
+-- keeps the first one where the sketch answers. One round, run by arduino.Update;
+-- with no answer the port goes back to where it was. Call it after arduino.Begin.
+function lib.Scan()
+	if state.serial == nil then
+		error("arduino.Scan: call arduino.Begin first", 2)
+	end
+	if state.connected then
+		state.scan = nil
+		return
+	end
+	local startPort = state.serial.Port
+	local available = state.serial:GetAvailablePorts()
+	local ports = {}
+	for _, port in ipairs(available) do
+		if port == startPort then
+			table.insert(ports, 1, port)
+		else
+			table.insert(ports, port)
+		end
+	end
+	state.scan = { ports = ports, index = 0, startPort = startPort }
+	if not scanNext() then
+		finishScan(false)
+	end
+end
+
+-- True while arduino.Scan is trying the ports
+function lib.IsScanning(): boolean
+	return state.scan ~= nil
 end
 
 -- Called when the sketch connects (also when it restarts). One callback only.
