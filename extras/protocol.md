@@ -6,7 +6,7 @@ The gadget (Lua library in `retro/`) and the sketch (Arduino library in `src/`) 
 
 * One command per line. A line ends with `\n`; a `\r` before it is ignored (`Serial.println` sends `\r\n`).
 * A protocol line starts with `@`, then the command word in capitals, then its arguments, separated by one or more spaces.
-* A line from the sketch that doesn't start with `@` is not a command: the gadget prints it in its console (`arduino: <line>`). So `Serial.println("debug")` in a sketch still shows up somewhere.
+* A line from the sketch that doesn't start with `@` is not a command: the gadget prints it in its console (`arduino: <line>`). So, once connected, `Serial.println("debug")` in a sketch still shows up somewhere.
 * An unknown command gets `@ERR <id> "unknown command <WORD>"`, where `<id>` is its first argument when that is a number, else `0`. So a sketch waiting for an answer to a command the gadget doesn't know (a newer protocol) gets its error.
 * The Arduino library reads lines up to `RGARDUINO_LINE_SIZE` bytes (96 on AVR boards, 256 elsewhere). A longer line is dropped and reported as an error on the sketch side. Keep strings sent to small boards short.
 
@@ -53,7 +53,7 @@ The gadget can limit which modules the sketch reaches (`expose` option of `ardui
 * While `arduino.Scan()` looks for the board, the gadget opens the available ports one after the other and sends `@HELLO 1` on each, until one answers. Nothing else changes for the sketch.
 * After a handshake (sending `@READY` or receiving it) both sides are connected. The gadget forgets all watches; the sketch sends its watches again. This covers a board that restarts when the port opens (Uno, Nano, Mega) and a gadget turned off and on.
 * A different version number: the receiver answers `@ERR 0 "protocol version N not supported"` and stays disconnected.
-* Before the handshake the gadget ignores every command except `@HELLO` and `@READY`, with no `@ERR`. The sketch can't see the port close, so after the gadget is turned off it keeps sending; those lines wait in the USB adapter and arrive all together when the gadget opens the port again, before the board restarts. A sketch sends commands only once `connected()` is true.
+* Before the handshake the gadget ignores every line except `@HELLO` and `@READY`, commands and text alike, with no `@ERR`. The sketch can't see the port close, so after the gadget is turned off it keeps sending; those lines arrive all together when the gadget opens the port again, some cut in half while the port is reopened. A sketch sends commands only once `connected()` is true.
 
 ### Sketch → gadget
 

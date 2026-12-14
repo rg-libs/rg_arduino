@@ -501,16 +501,6 @@ end
 
 -- Runs one protocol line (starting with @)
 local function execute(line: string)
-	-- Before the handshake only @HELLO / @READY count: the rest was sent to an
-	-- earlier connection (the sketch doesn't see the port close) and waited in
-	-- the USB adapter until the port opened again
-	if not state.connected then
-		local first = string.match(line, "^@(%a+)")
-		if first ~= "HELLO" and first ~= "READY" then
-			debugLog("ignored before handshake: " .. line)
-			return
-		end
-	end
 	local tokens, err = protocol.Tokenize(line)
 	if tokens == nil then
 		queueError(0, tostring(err))
@@ -543,6 +533,17 @@ local function receiveLine(line: string)
 		return
 	end
 	log("<", line)
+	-- Before the handshake only @HELLO / @READY count. The rest, commands and
+	-- text alike, was sent to an earlier connection (the sketch doesn't see the
+	-- port close): it waited until the port opened again and can arrive cut
+	-- in half or garbled while the port is reopened
+	if not state.connected then
+		local first = string.match(line, "^@(%a+)")
+		if first ~= "HELLO" and first ~= "READY" then
+			debugLog("ignored before handshake: " .. line)
+			return
+		end
+	end
 	if string.sub(line, 1, 1) ~= "@" then
 		if state.echo then
 			print("arduino: " .. line)

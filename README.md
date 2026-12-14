@@ -68,7 +68,7 @@ Values: numbers, `true` / `false`, strings, `RGColor(r, g, b)` / `RGColor(r, g, 
 
 Requests that wait (`get…`, `call…` with a result) give up after 500 ms (`gadget.setTimeout(ms)`) and return 0, `false` or an empty string; `gadget.lastError()` says why (empty when all went well). `gadget.onError(fn)` is called for every error.
 
-`Serial.println` still works for debugging: a line that isn't a command shows up in the gadget console as `arduino: <line>`.
+`Serial.println` still works for debugging: once connected, a line that isn't a command shows up in the gadget console as `arduino: <line>`.
 
 ## Advanced: the gadget code joins in
 
@@ -180,7 +180,7 @@ Code: [`05_SoilMoisture.ino`](examples/05_SoilMoisture/05_SoilMoisture.ino) (the
 ## Boards and limits
 
 * Any `Stream` works: `gadget.begin(Serial1)` for a second hardware port, `SoftwareSerial`, the native USB serial of Leonardo, Teensy, RP2040, ESP32-S2/S3.
-* Boards such as Uno, Nano and Mega restart when the gadget opens the port (the game turns DTR on, as the Serial Monitor does). The library repeats the greeting, so nothing is lost: just wait a second or two after turning the gadget on, or use `gadget.waitForGadget(ms)` / `gadget.connected()`. The gadget ignores the commands that arrive before the greeting: they were sent to an earlier connection (the board doesn't see the gadget close the port) and would run all together.
+* Boards such as Uno, Nano and Mega restart when the gadget opens the port (the game turns DTR on, as the Serial Monitor does). The library repeats the greeting, so nothing is lost: just wait a second or two after turning the gadget on, or use `gadget.waitForGadget(ms)` / `gadget.connected()`. The gadget ignores the lines that arrive before the greeting, commands and text: they were sent to an earlier connection (the board doesn't see the gadget close the port) and would arrive all together, some cut in half.
 * The sketch reads lines up to 96 bytes on AVR boards and 256 elsewhere: keep the strings sent to small boards short. Settings (define them before the include): `RGARDUINO_LINE_SIZE`, `RGARDUINO_MAX_WATCHES` (8), `RGARDUINO_MAX_HANDLERS` (8), `RGARDUINO_MAX_ARGS` (8), `RGARDUINO_DEFAULT_TIMEOUT` (500 ms).
 * No heap: the library keeps its buffers inside the `RGArduino` object (about 330 bytes on an Uno).
 * `watch` and `on` store the pointer of the path / name: pass string literals.
